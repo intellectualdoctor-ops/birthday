@@ -1,0 +1,1530 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>A Little Birthday Journey</title>
+
+<!--
+  ============================================================
+  A LITTLE BIRTHDAY JOURNEY — single file, no dependencies.
+
+  HOW TO CUSTOMIZE:
+  1. Search for {{MESSAGE_GOES_HERE}}  -> put the birthday message there.
+  2. Search for "song.mp3"            -> put the real filename/path there
+                                          (an <audio> tag near "SONG SECTION SCRIPT").
+  3. Optional: replace the ambient tone in "GAME BACKGROUND AUDIO" with a
+     real music file the same way (search for "game-music.mp3").
+  4. All colors/fonts live in :root at the top of the CSS — change the
+     look of the whole page from one place.
+  ============================================================
+-->
+
+<style>
+/* ============================================================
+   DESIGN TOKENS
+   ============================================================ */
+:root{
+  --bg-deep:      #14101d;
+  --bg-mid:       #211932;
+  --bg-soft:      #2c2140;
+  --accent-gold:  #e9c9a0;
+  --accent-blush: #f1b9c6;
+  --accent-lav:   #c8b6f0;
+  --text-light:   #f8f2ea;
+  --text-dim:     rgba(248,242,234,0.62);
+  --glass-bg:     rgba(255,255,255,0.055);
+  --glass-border: rgba(255,255,255,0.14);
+  --shadow-glow:  0 0 40px rgba(233,201,160,0.25);
+
+  --font-display: 'Iowan Old Style','Palatino Linotype', Georgia, 'Times New Roman', serif;
+  --font-script:  'Snell Roundhand','Segoe Script','Brush Script MT', cursive;
+  --font-body:    -apple-system, BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif;
+
+  --ease-soft: cubic-bezier(.22,.61,.36,1);
+}
+
+/* ============================================================
+   RESET
+   ============================================================ */
+*,*::before,*::after{ box-sizing:border-box; margin:0; padding:0; }
+html{ -webkit-text-size-adjust:100%; }
+html,body{
+  height:100%;
+  overscroll-behavior-y:none;
+}
+body{
+  font-family:var(--font-body);
+  background:var(--bg-deep);
+  color:var(--text-light);
+  overflow-x:hidden;
+  -webkit-tap-highlight-color:transparent;
+  user-select:none;
+}
+button{ font-family:inherit; border:none; background:none; color:inherit; cursor:pointer; }
+img{ max-width:100%; display:block; }
+
+@media (prefers-reduced-motion: reduce){
+  *{ animation-duration:0.001ms !important; animation-iteration-count:1 !important; transition-duration:0.001ms !important; }
+}
+
+/* ============================================================
+   AMBIENT BACKGROUND — shared behind every screen
+   ============================================================ */
+#ambient-bg{
+  position:fixed; inset:0; z-index:0;
+  background:
+    radial-gradient(ellipse 90% 60% at 50% -10%, rgba(200,182,240,0.20), transparent 60%),
+    radial-gradient(ellipse 80% 50% at 85% 100%, rgba(241,185,198,0.16), transparent 60%),
+    linear-gradient(160deg, var(--bg-deep) 0%, var(--bg-mid) 55%, var(--bg-soft) 100%);
+  opacity:0;
+  animation: bgFadeIn 2.4s var(--ease-soft) forwards;
+}
+@keyframes bgFadeIn{ to{ opacity:1; } }
+
+#particle-canvas{
+  position:fixed; inset:0; z-index:1; pointer-events:none;
+}
+
+/* soft vignette so text always stays readable */
+#vignette{
+  position:fixed; inset:0; z-index:2; pointer-events:none;
+  background:radial-gradient(ellipse 120% 90% at 50% 50%, transparent 55%, rgba(10,8,16,0.55) 100%);
+}
+
+/* ============================================================
+   SCREEN LAYOUT — full-viewport stacked "scenes"
+   ============================================================ */
+.screen{
+  position:fixed; inset:0; z-index:5;
+  display:flex; flex-direction:column; align-items:center; justify-content:center;
+  padding:8vh 6vw;
+  text-align:center;
+  opacity:0;
+  visibility:hidden;
+  pointer-events:none;
+  transition:opacity 1s var(--ease-soft);
+}
+.screen.active{
+  opacity:1; visibility:visible; pointer-events:auto;
+}
+
+/* ============================================================
+   PART 1 — WELCOME SCREEN
+   ============================================================ */
+#welcome-screen{ z-index:6; }
+
+.glow-title{
+  font-family:var(--font-script);
+  font-size:clamp(2.6rem, 11vw, 4.2rem);
+  line-height:1.15;
+  background:linear-gradient(100deg, var(--accent-gold), var(--accent-blush) 45%, var(--accent-lav) 90%);
+  -webkit-background-clip:text; background-clip:text; color:transparent;
+  filter:drop-shadow(0 0 26px rgba(233,201,160,0.35));
+  opacity:0;
+  transform:translateY(18px) scale(.97);
+  transition:opacity 1.6s var(--ease-soft), transform 1.6s var(--ease-soft);
+}
+.glow-title.show{ opacity:1; transform:translateY(0) scale(1); }
+
+.glow-subtitle{
+  margin-top:.4rem;
+  font-family:var(--font-display);
+  font-weight:400;
+  letter-spacing:.35em;
+  text-transform:uppercase;
+  font-size:.8rem;
+  color:var(--text-dim);
+  opacity:0;
+  transition:opacity 1.2s var(--ease-soft);
+}
+.glow-subtitle.show{ opacity:1; }
+
+#typewriter-wrap{
+  margin-top:2.6rem;
+  min-height:4.2em;
+  max-width:380px;
+  transition:opacity .7s var(--ease-soft);
+}
+.typewriter-text{
+  font-family:var(--font-display);
+  font-style:italic;
+  font-size:1.3rem;
+  line-height:1.65;
+  color:var(--text-light);
+  opacity:0.92;
+  transition:opacity .5s ease;
+}
+.typewriter-text.line-fade{ opacity:0; }
+.typewriter-text .cursor{
+  display:inline-block;
+  width:1px; height:1em;
+  background:var(--accent-gold);
+  margin-left:2px;
+  vertical-align:-0.15em;
+  animation:blink 1s steps(1) infinite;
+}
+@keyframes blink{ 50%{ opacity:0; } }
+
+.begin-btn{
+  margin-top:3rem;
+  padding:.95rem 2.6rem;
+  font-family:var(--font-display);
+  font-size:1.1rem;
+  letter-spacing:.08em;
+  color:var(--bg-deep);
+  background:linear-gradient(120deg, var(--accent-gold), var(--accent-blush));
+  border-radius:100px;
+  box-shadow:var(--shadow-glow);
+  opacity:0;
+  transform:translateY(10px);
+  transition:opacity 1.1s var(--ease-soft), transform 1.1s var(--ease-soft), box-shadow .35s var(--ease-soft);
+}
+.begin-btn.show{ opacity:1; transform:translateY(0); }
+.begin-btn:active{ transform:translateY(0) scale(.96); }
+.begin-btn:not(:disabled):hover{ box-shadow:0 0 55px rgba(233,201,160,0.45); }
+
+/* ============================================================
+   PART 2 — MINI GAME
+   ============================================================ */
+#game-screen{ padding:6vh 5vw; }
+
+.game-header{
+  position:absolute; top:5vh; left:0; right:0;
+  display:flex; align-items:center; justify-content:center;
+  gap:.6rem;
+  font-family:var(--font-display);
+  letter-spacing:.06em;
+}
+.score-pill{
+  padding:.5rem 1.1rem;
+  border-radius:100px;
+  background:var(--glass-bg);
+  border:1px solid var(--glass-border);
+  backdrop-filter:blur(10px);
+  font-size:1.05rem;
+}
+.score-pill b{ color:var(--accent-gold); }
+
+.sound-toggle{
+  position:absolute; top:5vh; right:6vw;
+  width:38px; height:38px; border-radius:50%;
+  background:var(--glass-bg); border:1px solid var(--glass-border);
+  display:flex; align-items:center; justify-content:center;
+  font-size:1.05rem;
+}
+
+.game-instructions{
+  font-family:var(--font-display);
+  font-style:italic;
+  color:var(--text-dim);
+  font-size:1.15rem;
+  margin-bottom:1rem;
+  max-width:300px;
+}
+
+.game-field{
+  position:relative;
+  width:100%;
+  max-width:520px;
+  height:56vh;
+  border-radius:28px;
+  background:var(--glass-bg);
+  border:1px solid var(--glass-border);
+  backdrop-filter:blur(6px);
+  overflow:hidden;
+  touch-action:none; /* dragging handled manually */
+  cursor:grab;
+}
+.game-field:active{ cursor:grabbing; }
+
+/* falling star */
+.game-star{
+  position:absolute;
+  top:-48px;
+  width:40px; height:40px;
+  transform:translateX(-50%) scale(0);
+  filter:drop-shadow(0 0 14px rgba(233,201,160,0.65));
+  pointer-events:none;
+  animation: starPop .35s var(--ease-soft) forwards;
+}
+@keyframes starPop{ to{ transform:translateX(-50%) scale(1); } }
+.game-star svg{ width:100%; height:100%; animation:starSvgSpin 3s linear infinite; }
+@keyframes starSvgSpin{ to{ transform:rotate(360deg); } }
+.game-star.caught{
+  animation: starCatch .5s var(--ease-soft) forwards !important;
+}
+@keyframes starCatch{
+  0%{ transform:translateX(-50%) scale(1); opacity:1; }
+  100%{ transform:translateX(-50%) scale(1.8) translateY(-14px); opacity:0; }
+}
+.game-star.missed{
+  animation: starMiss .4s var(--ease-soft) forwards !important;
+}
+@keyframes starMiss{
+  0%{ opacity:.9; }
+  100%{ opacity:0; transform:translateX(-50%) scale(.6); }
+}
+
+/* basket the player drags along the bottom */
+.basket{
+  position:absolute;
+  bottom:14px;
+  left:50%;
+  width:74px; height:52px;
+  transform:translateX(-50%);
+  pointer-events:none; /* dragging is handled on .game-field itself */
+}
+.basket svg{ width:100%; height:100%; overflow:visible; filter:drop-shadow(0 6px 14px rgba(0,0,0,0.35)); }
+.basket.wobble{ animation:basketWobble .4s var(--ease-soft); }
+@keyframes basketWobble{
+  0%,100%{ transform:translateX(-50%) rotate(0deg); }
+  30%{ transform:translateX(-50%) rotate(-6deg); }
+  60%{ transform:translateX(-50%) rotate(5deg); }
+}
+
+/* little sparkle burst right at the basket when a star lands */
+.catch-spark{
+  position:absolute;
+  width:6px; height:6px; border-radius:50%;
+  background:radial-gradient(circle, #fff, var(--accent-gold) 45%, transparent 70%);
+  transform:translate(-50%,-50%) scale(0);
+  animation: sparkPop .5s var(--ease-soft) forwards;
+  pointer-events:none;
+}
+@keyframes sparkPop{
+  0%{ transform:translate(-50%,-50%) scale(0); opacity:1; }
+  100%{ transform:translate(-50%,-50%) scale(10); opacity:0; }
+}
+
+.unlock-overlay{
+  position:absolute; inset:0;
+  display:flex; flex-direction:column; align-items:center; justify-content:center;
+  gap:1.6rem;
+  background:rgba(20,16,29,0.72);
+  backdrop-filter:blur(6px);
+  opacity:0; pointer-events:none;
+  transition:opacity .8s var(--ease-soft);
+  border-radius:28px;
+  padding:2rem;
+  text-align:center;
+}
+.unlock-overlay.show{ opacity:1; pointer-events:auto; }
+.unlock-overlay p{
+  font-family:var(--font-display);
+  font-size:1.5rem;
+  line-height:1.5;
+}
+.unlock-line-wrap{
+  position:relative;
+  min-height:4.2em;
+  width:85vw; max-width:400px;
+  display:flex; align-items:center; justify-content:center;
+}
+.unlock-line{
+  position:absolute; inset:0;
+  display:flex; align-items:center; justify-content:center;
+  opacity:0;
+  transform:translateY(8px);
+  transition:opacity 1s var(--ease-soft), transform 1s var(--ease-soft);
+}
+.unlock-line.show{ opacity:1; transform:translateY(0); }
+
+.pill-btn{
+  padding:.85rem 2.2rem;
+  border-radius:100px;
+  font-family:var(--font-display);
+  font-size:1.05rem;
+  letter-spacing:.06em;
+  color:var(--bg-deep);
+  background:linear-gradient(120deg, var(--accent-gold), var(--accent-lav));
+  box-shadow:var(--shadow-glow);
+  opacity:0;
+  transform:translateY(8px);
+  transition:opacity .7s var(--ease-soft), transform .7s var(--ease-soft);
+}
+.pill-btn.show{ opacity:1; transform:translateY(0); }
+.pill-btn:active{ transform:scale(.95); }
+
+/* ============================================================
+   CINEMATIC TRANSITION (game -> gift)
+   ============================================================ */
+#transition-veil{
+  position:fixed; inset:0; z-index:50;
+  background:var(--bg-deep);
+  opacity:0; pointer-events:none;
+  transition:opacity 1.3s var(--ease-soft);
+}
+#transition-veil.show{ opacity:1; pointer-events:auto; }
+.veil-sparkle{
+  position:absolute; left:50%; top:50%;
+  width:4px; height:4px; border-radius:50%;
+  background:radial-gradient(circle, #fff, var(--accent-gold) 40%, transparent 70%);
+  transform:translate(-50%,-50%) scale(0);
+  opacity:0;
+}
+#transition-veil.show .veil-sparkle{
+  animation: veilSparkle 2s var(--ease-soft) .3s forwards;
+}
+@keyframes veilSparkle{
+  0%{ transform:translate(-50%,-50%) scale(0); opacity:0; }
+  35%{ opacity:1; }
+  100%{ transform:translate(-50%,-50%) scale(70); opacity:0; }
+}
+
+/* ============================================================
+   MAIN SCROLLING CONTENT (Parts 3, 4, 5)
+   ============================================================ */
+#main-content{
+  position:relative; z-index:5;
+  opacity:0;
+  transform:scale(1.06);
+  pointer-events:none;
+  transition:opacity 1.8s var(--ease-soft), transform 2.6s var(--ease-soft);
+}
+#main-content.reveal{
+  opacity:1; transform:scale(1); pointer-events:auto;
+}
+
+.content-section{
+  min-height:100svh;
+  display:flex; flex-direction:column; align-items:center; justify-content:center;
+  padding:10vh 6vw;
+  text-align:center;
+  position:relative;
+}
+
+/* ---------- PART 3: Gift ---------- */
+.eyebrow{
+  font-family:var(--font-display);
+  letter-spacing:.35em;
+  text-transform:uppercase;
+  font-size:.76rem;
+  color:var(--text-dim);
+  margin-bottom:1.4rem;
+}
+
+.gift-box{
+  width:160px; height:150px;
+  position:relative;
+  cursor:pointer;
+  filter:drop-shadow(0 0 30px rgba(233,201,160,0.35));
+  animation:giftFloat 3.6s ease-in-out infinite;
+}
+@keyframes giftFloat{
+  0%,100%{ transform:translateY(0); }
+  50%{ transform:translateY(-10px); }
+}
+.gift-box svg{ width:100%; height:100%; overflow:visible; }
+.gift-lid{ transform-origin:50% 100%; transition:transform .7s var(--ease-soft); }
+.gift-box.opened .gift-lid{ transform:translateY(-70px) rotate(-18deg); opacity:0; }
+.gift-box.opened{ animation:none; }
+.gift-hint{
+  margin-top:1.6rem;
+  font-family:var(--font-display);
+  font-style:italic;
+  color:var(--text-dim);
+  font-size:1rem;
+  animation:pulseHint 2s ease-in-out infinite;
+}
+@keyframes pulseHint{ 50%{ opacity:.4; } }
+
+/* burst light when gift opens */
+.gift-burst{
+  position:absolute; left:50%; top:50%;
+  width:10px; height:10px; border-radius:50%;
+  background:radial-gradient(circle, #fff, var(--accent-gold) 40%, transparent 70%);
+  transform:translate(-50%,-50%) scale(0);
+  opacity:0;
+  pointer-events:none;
+}
+.gift-burst.play{ animation:burstOut .9s var(--ease-soft) forwards; }
+@keyframes burstOut{
+  0%{ transform:translate(-50%,-50%) scale(0); opacity:1; }
+  100%{ transform:translate(-50%,-50%) scale(38); opacity:0; }
+}
+
+/* ---------- Message Card ---------- */
+.message-card{
+  max-width:420px;
+  width:100%;
+  padding:2.6rem 2rem;
+  border-radius:26px;
+  background:var(--glass-bg);
+  border:1px solid var(--glass-border);
+  backdrop-filter:blur(14px);
+  box-shadow:0 20px 60px rgba(0,0,0,0.35);
+  opacity:0;
+  transform:translateY(34px);
+  transition:opacity 1.8s var(--ease-soft), transform 1.8s var(--ease-soft);
+}
+.message-card.show{ opacity:1; transform:translateY(0); }
+.message-card .quote-mark{
+  font-family:var(--font-script);
+  font-size:2.4rem;
+  color:var(--accent-gold);
+  line-height:1;
+  margin-bottom:.6rem;
+}
+.message-card p{
+  font-family:var(--font-display);
+  font-size:1.26rem;
+  line-height:1.85;
+  color:var(--text-light);
+}
+
+/* ---------- PART 4: Song player ---------- */
+.player-card{
+  width:100%; max-width:360px;
+  padding:2rem 1.6rem 1.6rem;
+  border-radius:26px;
+  background:var(--glass-bg);
+  border:1px solid var(--glass-border);
+  backdrop-filter:blur(14px);
+  display:flex; flex-direction:column; align-items:center; gap:1.3rem;
+  opacity:0;
+  transform:translateY(16px);
+  transition:opacity 1.6s var(--ease-soft), transform 1.6s var(--ease-soft);
+}
+.player-card.show{ opacity:1; transform:translateY(0); }
+.vinyl{
+  width:132px; height:132px;
+  border-radius:50%;
+  background:
+    radial-gradient(circle at 50% 50%, var(--bg-deep) 0 14px, transparent 15px),
+    repeating-radial-gradient(circle, #1b1526 0 3px, #241c33 3px 6px);
+  border:3px solid rgba(255,255,255,0.08);
+  position:relative;
+  animation:spin 6s linear infinite paused;
+  box-shadow:0 0 30px rgba(200,182,240,0.25);
+}
+.vinyl.playing{ animation-play-state:running; }
+.vinyl::after{
+  content:'';
+  position:absolute; inset:0; margin:auto;
+  width:14px; height:14px; border-radius:50%;
+  background:var(--accent-gold);
+}
+@keyframes spin{ to{ transform:rotate(360deg); } }
+
+.waveform{
+  display:flex; align-items:flex-end; gap:3px; height:34px;
+}
+.waveform span{
+  width:3px; border-radius:2px;
+  background:linear-gradient(180deg, var(--accent-gold), var(--accent-lav));
+  height:20%;
+  transition:height .15s ease;
+}
+.waveform.playing span{ animation:wave 1s ease-in-out infinite; }
+.waveform span:nth-child(odd){ animation-delay:-0.6s; }
+.waveform span:nth-child(3n){ animation-delay:-0.3s; }
+@keyframes wave{
+  0%,100%{ height:20%; } 50%{ height:90%; }
+}
+
+.player-controls{ display:flex; align-items:center; gap:1.2rem; width:100%; }
+.play-btn{
+  width:52px; height:52px; border-radius:50%; flex-shrink:0;
+  background:linear-gradient(120deg, var(--accent-gold), var(--accent-blush));
+  display:flex; align-items:center; justify-content:center;
+  box-shadow:var(--shadow-glow);
+  transition:transform .25s var(--ease-soft);
+}
+.play-btn:active{ transform:scale(.92); }
+.play-btn svg{ width:20px; height:20px; fill:var(--bg-deep); }
+
+.progress-wrap{ flex:1; }
+.progress-track{
+  width:100%; height:4px; border-radius:2px;
+  background:rgba(255,255,255,0.14);
+  overflow:hidden;
+  cursor:pointer;
+}
+.progress-fill{
+  height:100%; width:0%;
+  background:linear-gradient(90deg, var(--accent-gold), var(--accent-lav));
+  border-radius:2px;
+}
+.time-row{
+  display:flex; justify-content:space-between;
+  font-size:.68rem; color:var(--text-dim); margin-top:.4rem;
+  font-variant-numeric:tabular-nums;
+}
+.song-caption{
+  font-family:var(--font-display);
+  font-style:italic;
+  color:var(--text-dim);
+  font-size:1.02rem;
+  margin-bottom:1.6rem;
+}
+
+/* ---------- PART 5: Final section ---------- */
+#final-section{ overflow:hidden; }
+.final-stars{
+  position:absolute; inset:0; pointer-events:none;
+}
+.final-stars .dot{
+  position:absolute;
+  width:2px; height:2px;
+  background:var(--text-light);
+  border-radius:50%;
+  opacity:0;
+  animation:starTwinkle 2.4s ease-in forwards;
+}
+@keyframes starTwinkle{
+  0%{ opacity:0; transform:scale(0); }
+  60%{ opacity:1; transform:scale(1.4); }
+  100%{ opacity:.75; transform:scale(1); }
+}
+
+.final-text-1{
+  font-family:var(--font-display);
+  font-style:italic;
+  font-size:1.34rem;
+  line-height:1.65;
+  max-width:420px;
+  color:var(--text-dim);
+  opacity:0;
+  transform:translateY(10px);
+  transition:opacity 1.2s ease, transform 1.2s ease;
+}
+.final-text-1.show{ opacity:1; transform:translateY(0); }
+
+.final-headline{
+  margin-top:1.4rem;
+  font-family:var(--font-script);
+  font-size:clamp(2.2rem, 9vw, 3.2rem);
+  background:linear-gradient(100deg, var(--accent-gold), var(--accent-blush) 50%, var(--accent-lav));
+  -webkit-background-clip:text; background-clip:text; color:transparent;
+  opacity:0;
+  transform:translateY(10px);
+  transition:opacity 1.4s ease .3s, transform 1.4s ease .3s;
+}
+.final-headline.show{ opacity:1; transform:translateY(0); }
+
+/* subtle shooting-star easter egg */
+.shooting-star{
+  position:absolute;
+  width:2px; height:2px;
+  background:#fff;
+  border-radius:50%;
+  box-shadow:0 0 6px 1px #fff;
+  opacity:0;
+  z-index:6;
+}
+.shooting-star.fly{
+  animation:shoot 1.6s linear forwards;
+}
+@keyframes shoot{
+  0%{ opacity:1; transform:translate(0,0); }
+  100%{ opacity:0; transform:translate(-260px,220px); }
+}
+.easter-note{
+  position:fixed; left:50%; bottom:8vh; z-index:40;
+  transform:translate(-50%,20px);
+  padding:.8rem 1.4rem;
+  border-radius:100px;
+  background:var(--glass-bg);
+  border:1px solid var(--glass-border);
+  backdrop-filter:blur(12px);
+  font-family:var(--font-display);
+  font-style:italic;
+  font-size:.95rem;
+  opacity:0;
+  pointer-events:none;
+  transition:opacity .6s ease, transform .6s ease;
+  max-width:80vw;
+  text-align:center;
+}
+.easter-note.show{ opacity:1; transform:translate(-50%,0); }
+
+/* ============================================================
+   CONFETTI (used in Part 2 completion + Part 3 gift opening)
+   ============================================================ */
+#confetti-layer{
+  position:fixed; inset:0; z-index:60; pointer-events:none;
+}
+.confetto{
+  position:absolute; top:-10px;
+  width:8px; height:14px;
+  opacity:0.95;
+  animation:confettiFall linear forwards;
+}
+@keyframes confettiFall{
+  to{ transform:translateY(110vh) rotate(720deg); opacity:0; }
+}
+
+/* ============================================================
+   SCROLL CUE
+   ============================================================ */
+.scroll-cue{
+  position:absolute; bottom:5vh; left:50%; transform:translateX(-50%);
+  font-size:1.3rem; color:var(--accent-gold);
+  animation:cueBounce 2s ease-in-out infinite;
+  opacity:.7;
+}
+@keyframes cueBounce{
+  0%,100%{ transform:translate(-50%,0); } 50%{ transform:translate(-50%,8px); }
+}
+
+/* ============================================================
+   FINAL CLOSING VEIL — the very last, silent screen
+   ============================================================ */
+#final-veil{
+  position:fixed; inset:0; z-index:70;
+  background:var(--bg-deep);
+  display:flex; align-items:center; justify-content:center;
+  padding:8vw;
+  opacity:0;
+  pointer-events:none;
+  transition:opacity 1.8s var(--ease-soft);
+}
+#final-veil.show{ opacity:1; pointer-events:auto; }
+.final-veil-text{
+  position:absolute;
+  left:8vw; right:8vw;
+  top:50%;
+  transform:translateY(-50%);
+  text-align:center;
+  font-family:var(--font-display);
+  font-style:italic;
+  font-size:1.34rem;
+  line-height:1.8;
+  color:var(--text-light);
+  max-width:500px;
+  margin:0 auto;
+  opacity:0;
+  transition:opacity 1.6s var(--ease-soft);
+}
+.final-veil-text.show{ opacity:1; }
+#final-veil-line2{
+  font-family:var(--font-script);
+  font-style:normal;
+  font-size:clamp(2rem, 8vw, 3.1rem);
+  background:linear-gradient(100deg, var(--accent-gold), var(--accent-blush) 50%, var(--accent-lav));
+  -webkit-background-clip:text; background-clip:text; color:transparent;
+}
+
+/* ============================================================
+   SHARED SEQUENTIAL-REVEAL HELPERS
+   (used across welcome / game / gift / song / final beats)
+   ============================================================ */
+.reveal-line{
+  font-family:var(--font-display);
+  font-style:italic;
+  font-size:1.26rem;
+  line-height:1.75;
+  color:var(--text-dim);
+  opacity:0;
+  transform:translateY(8px);
+  margin-top:1.6rem;
+  max-width:380px;
+  transition:opacity 1.3s var(--ease-soft), transform 1.3s var(--ease-soft);
+}
+.reveal-line.show{ opacity:1; transform:translateY(0); }
+.fade-out-el{ opacity:0 !important; transition:opacity .8s var(--ease-soft) !important; }
+
+/* small screens fine-tuning */
+@media (max-width:380px){
+  .glow-title{ font-size:2.3rem; }
+  .message-card{ padding:2rem 1.4rem; }
+}
+</style>
+</head>
+<body>
+
+<!-- ============================================================
+     SHARED BACKGROUND LAYERS
+     ============================================================ -->
+<div id="ambient-bg"></div>
+<canvas id="particle-canvas"></canvas>
+<div id="vignette"></div>
+<div id="confetti-layer"></div>
+<div id="transition-veil"></div>
+
+<!-- ============================================================
+     PART 1 — WELCOME SCREEN
+     ============================================================ -->
+<section id="welcome-screen" class="screen active">
+  <h1 class="glow-title" id="hi-title">Hi.</h1>
+
+  <div id="typewriter-wrap">
+    <p class="typewriter-text" id="typewriter">
+      <span id="typewriter-content"></span><span class="cursor"></span>
+    </p>
+  </div>
+
+  <h1 class="glow-title" id="main-title" style="display:none;">Happy Birthday</h1>
+  <p class="glow-subtitle" id="main-subtitle" style="display:none;">a little journey awaits</p>
+
+  <button class="begin-btn" id="begin-btn" disabled>Begin ✨</button>
+</section>
+
+<!-- ============================================================
+     PART 2 — MINI INTERACTIVE GAME
+     ============================================================ -->
+<section id="game-screen" class="screen">
+  <div class="game-header">
+    <div class="score-pill">Little moments collected&nbsp; <b id="score-display">0</b>/5 ✨</div>
+  </div>
+  <button class="sound-toggle" id="sound-toggle" aria-label="Toggle sound">🔇</button>
+
+  <p class="game-instructions">Catch the five stars before they disappear.</p>
+
+  <div class="game-field" id="game-field">
+    <!-- falling stars are injected here by JS -->
+
+    <!-- basket, moved horizontally by drag/touch -->
+    <div class="basket" id="basket">
+      <svg viewBox="0 0 74 52">
+        <path d="M6 20 H68 L60 48 a6 6 0 0 1-6 4 H20 a6 6 0 0 1-6-4 Z" fill="url(#basketGrad)"/>
+        <path d="M6 20 H68" stroke="rgba(255,255,255,0.35)" stroke-width="2"/>
+        <path d="M14 6 C 20 -4, 54 -4, 60 6" fill="none" stroke="var(--accent-gold)" stroke-width="3" stroke-linecap="round"/>
+        <defs>
+          <linearGradient id="basketGrad" x1="0" y1="0" x2="0" y2="1">
+            <stop offset="0" stop-color="#c8b6f0"/>
+            <stop offset="1" stop-color="#8a76c4"/>
+          </linearGradient>
+        </defs>
+      </svg>
+    </div>
+
+    <div class="unlock-overlay" id="unlock-overlay">
+      <div class="unlock-line-wrap">
+        <p class="unlock-line" id="unlock-line-1">You didn't unlock a gift.</p>
+        <p class="unlock-line" id="unlock-line-2">Not every gift comes wrapped.</p>
+      </div>
+      <button class="pill-btn" id="continue-btn">Continue</button>
+    </div>
+  </div>
+</section>
+
+<!-- ============================================================
+     PARTS 3–5 — MAIN SCROLLING EXPERIENCE
+     ============================================================ -->
+<main id="main-content">
+
+  <!-- ---------- PART 3: Gift reveal ---------- -->
+  <section class="content-section" id="gift-section">
+    <p class="eyebrow">for you</p>
+    <div class="gift-box" id="gift-box">
+      <div class="gift-burst" id="gift-burst"></div>
+      <svg viewBox="0 0 160 150">
+        <!-- box base -->
+        <rect x="20" y="60" width="120" height="80" rx="10" fill="url(#boxGrad)"/>
+        <rect x="70" y="60" width="20" height="80" fill="rgba(255,255,255,0.18)"/>
+        <!-- lid -->
+        <g class="gift-lid">
+          <rect x="12" y="40" width="136" height="30" rx="8" fill="url(#lidGrad)"/>
+          <rect x="70" y="40" width="20" height="30" fill="rgba(255,255,255,0.22)"/>
+          <path d="M80 40 C60 10, 30 15, 40 32 C50 44, 72 42, 80 40 Z" fill="var(--accent-blush)"/>
+          <path d="M80 40 C100 10, 130 15, 120 32 C110 44, 88 42, 80 40 Z" fill="var(--accent-lav)"/>
+        </g>
+        <defs>
+          <linearGradient id="boxGrad" x1="0" y1="0" x2="1" y2="1">
+            <stop offset="0" stop-color="#e9c9a0"/>
+            <stop offset="1" stop-color="#c8b6f0"/>
+          </linearGradient>
+          <linearGradient id="lidGrad" x1="0" y1="0" x2="1" y2="0">
+            <stop offset="0" stop-color="#f1b9c6"/>
+            <stop offset="1" stop-color="#e9c9a0"/>
+          </linearGradient>
+        </defs>
+      </svg>
+    </div>
+    <p class="gift-hint" id="gift-hint">tap gently</p>
+
+    <p class="reveal-line" id="take-a-moment">Take a moment...</p>
+
+    <!-- ---------- Message card (revealed after gift opens) ---------- -->
+    <div class="message-card" id="message-card" style="margin-top:2.4rem;">
+      <div class="quote-mark">“</div>
+      <!-- ============================================================
+           REPLACE THE LINE BELOW WITH THE REAL BIRTHDAY MESSAGE
+           ============================================================ -->
+      <p>{{MESSAGE_GOES_HERE}}</p>
+    </div>
+
+    <div class="scroll-cue" id="scroll-cue-1">⌄</div>
+  </section>
+
+  <!-- ---------- PART 4: Song section ---------- -->
+  <section class="content-section" id="song-section">
+    <p class="eyebrow">one more little surprise</p>
+    <p class="reveal-line" id="song-line-1">One last thing...</p>
+    <p class="reveal-line" id="song-line-2">Some things are better heard than read.</p>
+
+    <div class="player-card" id="player-card">
+      <div class="vinyl" id="vinyl"></div>
+      <div class="waveform" id="waveform"></div>
+
+      <div class="player-controls">
+        <button class="play-btn" id="play-btn" aria-label="Play song">
+          <svg id="play-icon" viewBox="0 0 24 24"><path d="M8 5v14l11-7z"/></svg>
+        </button>
+        <div class="progress-wrap">
+          <div class="progress-track" id="progress-track">
+            <div class="progress-fill" id="progress-fill"></div>
+          </div>
+          <div class="time-row">
+            <span id="time-current">0:00</span>
+            <span id="time-total">0:00</span>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- ============================================================
+         REPLACE "song.mp3" WITH THE REAL AUDIO FILE PATH
+         ============================================================ -->
+    <audio id="song-audio" src="song.mp3" preload="none"></audio>
+
+    <div class="scroll-cue" id="scroll-cue-2">⌄</div>
+  </section>
+
+  <!-- ---------- PART 5: Final section ---------- -->
+  <section class="content-section" id="final-section">
+    <div class="final-stars" id="final-stars"></div>
+    <p class="final-text-1" id="final-line"></p>
+    <h2 class="final-headline" id="final-headline">Happy Birthday.</h2>
+    <button class="pill-btn" id="final-surprise-btn" style="margin-top:2.6rem;">One last click...</button>
+  </section>
+
+</main>
+
+<!-- ============================================================
+     FINAL CLOSING VEIL — the very last, silent screen
+     ============================================================ -->
+<div id="final-veil">
+  <p class="final-veil-text" id="final-veil-line1">Thank you for proving that first impressions aren't always the right ones.</p>
+  <p class="final-veil-text" id="final-veil-line2">✨ Happy Birthday ✨</p>
+</div>
+
+<div class="easter-note" id="easter-note">P.S. — I'm really glad you exist.</div>
+
+<!-- ============================================================
+     JAVASCRIPT
+     ============================================================ -->
+<script>
+(function(){
+  'use strict';
+
+  /* ---------------------------------------------------------
+     0. PARTICLE FIELD — soft floating lights behind everything
+     --------------------------------------------------------- */
+  const canvas = document.getElementById('particle-canvas');
+  const ctx = canvas.getContext('2d');
+  let particles = [];
+
+  function resizeCanvas(){
+    canvas.width = window.innerWidth;
+    canvas.height = window.innerHeight;
+  }
+  function initParticles(){
+    resizeCanvas();
+    const count = Math.min(46, Math.floor(window.innerWidth / 18));
+    particles = Array.from({length: count}, () => ({
+      x: Math.random()*canvas.width,
+      y: Math.random()*canvas.height,
+      r: Math.random()*1.8 + 0.6,
+      speedY: Math.random()*0.25 + 0.05,
+      drift: Math.random()*0.4 - 0.2,
+      alpha: Math.random()*0.5 + 0.15,
+      hueMix: Math.random()
+    }));
+  }
+  function colorFor(mix){
+    // blend gold / blush / lavender softly
+    const palettes = ['233,201,160','241,185,198','200,182,240'];
+    const idx = Math.floor(mix*palettes.length);
+    return palettes[Math.min(idx, palettes.length-1)];
+  }
+  function drawParticles(){
+    ctx.clearRect(0,0,canvas.width,canvas.height);
+    particles.forEach(p=>{
+      p.y -= p.speedY;
+      p.x += p.drift * 0.15;
+      if(p.y < -10){ p.y = canvas.height + 10; p.x = Math.random()*canvas.width; }
+      ctx.beginPath();
+      const c = colorFor(p.hueMix);
+      const grad = ctx.createRadialGradient(p.x,p.y,0,p.x,p.y,p.r*6);
+      grad.addColorStop(0, `rgba(${c},${p.alpha})`);
+      grad.addColorStop(1, `rgba(${c},0)`);
+      ctx.fillStyle = grad;
+      ctx.arc(p.x,p.y,p.r*6,0,Math.PI*2);
+      ctx.fill();
+    });
+    requestAnimationFrame(drawParticles);
+  }
+  window.addEventListener('resize', resizeCanvas);
+  initParticles();
+  drawParticles();
+
+  /* ---------------------------------------------------------
+     1. WELCOME SCREEN — curiosity first, then reveal + begin
+     --------------------------------------------------------- */
+  const hiTitle = document.getElementById('hi-title');
+  const typewriterWrap = document.getElementById('typewriter-wrap');
+  const typewriterText = document.getElementById('typewriter');
+  const twContent = document.getElementById('typewriter-content');
+  const mainTitle = document.getElementById('main-title');
+  const mainSubtitle = document.getElementById('main-subtitle');
+  const beginBtn = document.getElementById('begin-btn');
+
+  const introLines = [
+    "I know you don't really believe in birthday gifts...",
+    "So... I thought of making something instead.",
+    "Not because today is your birthday.",
+    "But because some people deserve something that can't simply be bought."
+  ];
+  let lineIdx = 0, charIdx = 0;
+
+  function typeChar(){
+    if(charIdx <= introLines[lineIdx].length){
+      twContent.textContent = introLines[lineIdx].slice(0, charIdx);
+      charIdx++;
+      setTimeout(typeChar, 34);
+    } else {
+      const isLast = lineIdx === introLines.length - 1;
+      setTimeout(() => {
+        if(!isLast){
+          typewriterText.classList.add('line-fade');
+          setTimeout(() => {
+            lineIdx++; charIdx = 0;
+            twContent.textContent = '';
+            typewriterText.classList.remove('line-fade');
+            typeChar();
+          }, 600);
+        } else {
+          setTimeout(revealMainTitle, 1800);
+        }
+      }, 1800);
+    }
+  }
+
+  function revealMainTitle(){
+    hiTitle.classList.add('fade-out-el');
+    typewriterWrap.classList.add('fade-out-el');
+    setTimeout(() => {
+      hiTitle.style.display = 'none';
+      typewriterWrap.style.display = 'none';
+      mainTitle.style.display = 'block';
+      mainSubtitle.style.display = 'block';
+      void mainTitle.offsetWidth; // force reflow so transition replays
+      mainTitle.classList.add('show');
+      setTimeout(() => mainSubtitle.classList.add('show'), 350);
+      setTimeout(() => {
+        beginBtn.disabled = false;
+        beginBtn.classList.add('show');
+      }, 1400);
+    }, 750);
+  }
+
+  setTimeout(() => hiTitle.classList.add('show'), 500);
+  setTimeout(typeChar, 2100); // start after "Hi." has settled in
+
+  const welcomeScreen = document.getElementById('welcome-screen');
+  const gameScreen = document.getElementById('game-screen');
+
+  beginBtn.addEventListener('click', () => {
+    if(beginBtn.disabled) return;
+    unlockAudioContext();
+    welcomeScreen.classList.remove('active');
+    setTimeout(()=> {
+      gameScreen.classList.add('active');
+      startGame();
+    }, 300);
+  });
+
+  /* ---------------------------------------------------------
+     2. AUDIO — a tiny WebAudio "unlock" + optional bg music
+        (No external files required for the soft ambience;
+        this generates a very quiet ambient tone so the page
+        works even before song.mp3 is provided. Swap in
+        "game-music.mp3" below if you have a real track.)
+     --------------------------------------------------------- */
+  let audioCtx = null;
+  let ambienceGain = null;
+  let soundOn = false;
+
+  function unlockAudioContext(){
+    if(audioCtx) return;
+    try{
+      audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+    }catch(e){ /* audio not available, fail silently */ }
+  }
+
+  function startAmbience(){
+    if(!audioCtx) return;
+    // gentle two-oscillator pad, very quiet, replace with real file if desired
+    const osc1 = audioCtx.createOscillator();
+    const osc2 = audioCtx.createOscillator();
+    ambienceGain = audioCtx.createGain();
+    ambienceGain.gain.value = 0.0;
+    osc1.type = 'sine'; osc1.frequency.value = 220;
+    osc2.type = 'sine'; osc2.frequency.value = 330;
+    osc1.connect(ambienceGain); osc2.connect(ambienceGain);
+    ambienceGain.connect(audioCtx.destination);
+    osc1.start(); osc2.start();
+  }
+
+  const soundToggle = document.getElementById('sound-toggle');
+  soundToggle.addEventListener('click', () => {
+    unlockAudioContext();
+    if(!ambienceGain) startAmbience();
+    soundOn = !soundOn;
+    soundToggle.textContent = soundOn ? '🔈' : '🔇';
+    if(ambienceGain){
+      ambienceGain.gain.linearRampToValueAtTime(soundOn ? 0.03 : 0.0, audioCtx.currentTime + 0.6);
+    }
+  });
+
+  /* ---------------------------------------------------------
+     3. PART 2 — MINI GAME: catch 5 falling stars in a basket
+     --------------------------------------------------------- */
+  const gameField = document.getElementById('game-field');
+  const basket = document.getElementById('basket');
+  const scoreDisplay = document.getElementById('score-display');
+  const unlockOverlay = document.getElementById('unlock-overlay');
+  const unlockLine1 = document.getElementById('unlock-line-1');
+  const unlockLine2 = document.getElementById('unlock-line-2');
+
+  let score = 0;
+  let gameActive = false;
+  const TARGET = 5;
+  const BASKET_HALF_WIDTH = 37;
+  const CATCH_RADIUS = 32;      // how forgiving horizontal catching is
+  const FALL_ZONE_TOP = 34;     // px from top before stars are "in play"
+
+  let basketX = 0;              // current basket center, px within field
+  let fieldW = 0, fieldH = 0;
+  let spawnTimer = null;
+  let rafId = null;
+  const activeStars = [];       // {el, x, y, speed, state}
+
+  const starSVG = `<svg viewBox="0 0 24 24"><path fill="url(#starGrad)" d="M12 .5l3.24 7.13 7.76.7-5.86 5.2 1.75 7.63L12 17.8l-6.89 3.36 1.75-7.63L1 8.33l7.76-.7z"/><defs><linearGradient id="starGrad" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#e9c9a0"/><stop offset="1" stop-color="#f1b9c6"/></linearGradient></defs></svg>`;
+
+  function measureField(){
+    const rect = gameField.getBoundingClientRect();
+    fieldW = rect.width;
+    fieldH = rect.height;
+    if(basketX === 0) basketX = fieldW / 2;
+  }
+
+  function setBasketX(x){
+    basketX = Math.max(BASKET_HALF_WIDTH, Math.min(fieldW - BASKET_HALF_WIDTH, x));
+    basket.style.left = basketX + 'px';
+  }
+
+  /* --- dragging the basket (mouse + touch, via Pointer Events) --- */
+  let dragging = false;
+  function pointerToFieldX(clientX){
+    const rect = gameField.getBoundingClientRect();
+    return clientX - rect.left;
+  }
+  gameField.addEventListener('pointerdown', (e) => {
+    if(!gameActive) return;
+    dragging = true;
+    setBasketX(pointerToFieldX(e.clientX));
+  });
+  gameField.addEventListener('pointermove', (e) => {
+    if(!dragging || !gameActive) return;
+    setBasketX(pointerToFieldX(e.clientX));
+  });
+  window.addEventListener('pointerup', () => { dragging = false; });
+  window.addEventListener('pointercancel', () => { dragging = false; });
+
+  function spawnStar(){
+    if(!gameActive || score >= TARGET) return;
+    const el = document.createElement('div');
+    el.className = 'game-star';
+    el.innerHTML = starSVG;
+
+    const margin = 30;
+    const x = margin + Math.random() * (fieldW - margin*2);
+    el.style.left = x + 'px';
+    el.style.top = FALL_ZONE_TOP + 'px';
+    gameField.appendChild(el);
+
+    activeStars.push({
+      el, x,
+      y: FALL_ZONE_TOP,
+      speed: 1.25 + Math.random()*0.75,   // px per ms-ish (scaled in loop)
+      state: 'falling'
+    });
+  }
+
+  function gameLoop(ts){
+    if(!gameActive){ rafId = null; return; }
+    for(let i = activeStars.length - 1; i >= 0; i--){
+      const s = activeStars[i];
+      if(s.state !== 'falling') continue;
+
+      s.y += s.speed;
+      s.el.style.top = s.y + 'px';
+
+      const basketTop = fieldH - 66; // basket sits ~66px from bottom
+      if(s.y >= basketTop){
+        const dx = Math.abs(s.x - basketX);
+        if(dx <= CATCH_RADIUS){
+          catchStar(s);
+        } else if(s.y >= fieldH - 20){
+          missStar(s);
+        }
+      }
+    }
+    rafId = requestAnimationFrame(gameLoop);
+  }
+
+  function catchStar(s){
+    s.state = 'caught';
+    s.el.classList.add('caught');
+    score++;
+    scoreDisplay.textContent = score;
+
+    basket.classList.remove('wobble');
+    void basket.offsetWidth; // restart animation
+    basket.classList.add('wobble');
+
+    const fieldRect = gameField.getBoundingClientRect();
+    const spark = document.createElement('div');
+    spark.className = 'catch-spark';
+    spark.style.left = basketX + 'px';
+    spark.style.top = (fieldH - 40) + 'px';
+    gameField.appendChild(spark);
+    setTimeout(()=> spark.remove(), 550);
+
+    spawnConfettiBurst(fieldRect.left + basketX, fieldRect.top + fieldH - 40, 12);
+
+    setTimeout(()=> s.el.remove(), 500);
+    activeStars.splice(activeStars.indexOf(s), 1);
+
+    if(score >= TARGET) finishGame();
+  }
+
+  function missStar(s){
+    s.state = 'missed';
+    s.el.classList.add('missed');
+    setTimeout(()=> s.el.remove(), 400);
+    activeStars.splice(activeStars.indexOf(s), 1);
+  }
+
+  function startGame(){
+    measureField();
+    setBasketX(fieldW / 2);
+    gameActive = true;
+    score = 0;
+    scoreDisplay.textContent = 0;
+    unlockOverlay.classList.remove('show');
+    unlockLine1.classList.remove('show','fade-out-el');
+    unlockLine2.classList.remove('show','fade-out-el');
+    continueBtn.classList.remove('show');
+    activeStars.length = 0;
+
+    spawnTimer = setInterval(spawnStar, 700);
+    spawnStar();
+    if(!rafId) rafId = requestAnimationFrame(gameLoop);
+  }
+
+  function finishGame(){
+    gameActive = false;
+    clearInterval(spawnTimer);
+    // clear any stars still mid-air
+    activeStars.forEach(s => s.el.remove());
+    activeStars.length = 0;
+    spawnConfettiBurst(window.innerWidth/2, window.innerHeight/2, 60);
+    setTimeout(() => {
+      unlockOverlay.classList.add('show');
+      setTimeout(() => unlockLine1.classList.add('show'), 300);
+      setTimeout(() => unlockLine1.classList.add('fade-out-el'), 2400);
+      setTimeout(() => unlockLine2.classList.add('show'), 2900);
+      setTimeout(() => continueBtn.classList.add('show'), 6500);
+    }, 600);
+  }
+
+  window.addEventListener('resize', () => { if(gameActive) measureField(); });
+
+  /* ---------------------------------------------------------
+     4. CONFETTI ENGINE (shared)
+     --------------------------------------------------------- */
+  const confettiLayer = document.getElementById('confetti-layer');
+  const confettiColors = ['#e9c9a0','#f1b9c6','#c8b6f0','#ffffff'];
+
+  function spawnConfettiBurst(x, y, count){
+    for(let i=0;i<count;i++){
+      const el = document.createElement('div');
+      el.className = 'confetto';
+      const size = Math.random()*5 + 5;
+      el.style.width = size + 'px';
+      el.style.height = (size*1.6) + 'px';
+      el.style.background = confettiColors[Math.floor(Math.random()*confettiColors.length)];
+      el.style.left = x + (Math.random()*80 - 40) + 'px';
+      el.style.top = y + 'px';
+      el.style.borderRadius = Math.random() > 0.5 ? '50%' : '2px';
+      const duration = Math.random()*1.4 + 1.4;
+      el.style.animationDuration = duration + 's';
+      confettiLayer.appendChild(el);
+      setTimeout(()=> el.remove(), duration*1000 + 100);
+    }
+  }
+
+  /* ---------------------------------------------------------
+     5. TRANSITION: game -> main content (Part 3)
+     --------------------------------------------------------- */
+  const continueBtn = document.getElementById('continue-btn');
+  const transitionVeil = document.getElementById('transition-veil');
+  const mainContent = document.getElementById('main-content');
+
+  continueBtn.addEventListener('click', () => {
+    transitionVeil.classList.add('show');
+    setTimeout(()=>{
+      gameScreen.classList.remove('active');
+      mainContent.style.display = 'block';
+      requestAnimationFrame(()=> mainContent.classList.add('reveal'));
+      window.scrollTo(0,0);
+      setTimeout(()=> transitionVeil.classList.remove('show'), 500);
+    }, 1500);
+  });
+
+  /* ---------------------------------------------------------
+     6. PART 3 — Gift box open interaction
+     --------------------------------------------------------- */
+  const giftBox = document.getElementById('gift-box');
+  const giftBurst = document.getElementById('gift-burst');
+  const giftHint = document.getElementById('gift-hint');
+  const takeAMoment = document.getElementById('take-a-moment');
+  const messageCard = document.getElementById('message-card');
+  let giftOpened = false;
+
+  giftBox.addEventListener('click', () => {
+    if(giftOpened) return;
+    giftOpened = true;
+    giftBox.classList.add('opened');
+    giftBurst.classList.add('play');
+    giftHint.style.opacity = '0';
+
+    const rect = giftBox.getBoundingClientRect();
+    spawnConfettiBurst(rect.left + rect.width/2, rect.top, 70);
+
+    // everything goes quiet for a moment before "Take a moment..." appears
+    setTimeout(() => takeAMoment.classList.add('show'), 2000);
+    setTimeout(() => takeAMoment.classList.add('fade-out-el'), 4200);
+    setTimeout(() => messageCard.classList.add('show'), 4900);
+  });
+
+  /* ---------------------------------------------------------
+     7. PART 4 — Song player (works with placeholder song.mp3)
+     --------------------------------------------------------- */
+  const songSection = document.getElementById('song-section');
+  const songLine1 = document.getElementById('song-line-1');
+  const songLine2 = document.getElementById('song-line-2');
+  const playerCard = document.getElementById('player-card');
+  let songIntroPlayed = false;
+
+  function revealSongIntro(){
+    if(songIntroPlayed) return;
+    songIntroPlayed = true;
+    setTimeout(() => songLine1.classList.add('show'), 300);
+    setTimeout(() => songLine1.classList.add('fade-out-el'), 2900);
+    setTimeout(() => songLine2.classList.add('show'), 3500);
+    setTimeout(() => {
+      songLine2.classList.add('fade-out-el');
+      playerCard.classList.add('show');
+    }, 5500);
+  }
+
+  const songObserver = new IntersectionObserver((entries) => {
+    entries.forEach(entry => { if(entry.isIntersecting) revealSongIntro(); });
+  }, {threshold:0.4});
+  songObserver.observe(songSection);
+
+  const songAudio = document.getElementById('song-audio');
+  const playBtn = document.getElementById('play-btn');
+  const playIcon = document.getElementById('play-icon');
+  const vinyl = document.getElementById('vinyl');
+  const waveform = document.getElementById('waveform');
+  const progressTrack = document.getElementById('progress-track');
+  const progressFill = document.getElementById('progress-fill');
+  const timeCurrent = document.getElementById('time-current');
+  const timeTotal = document.getElementById('time-total');
+
+  // build waveform bars
+  for(let i=0;i<28;i++){
+    const bar = document.createElement('span');
+    waveform.appendChild(bar);
+  }
+
+  function formatTime(sec){
+    if(!isFinite(sec)) return '0:00';
+    const m = Math.floor(sec/60);
+    const s = Math.floor(sec%60).toString().padStart(2,'0');
+    return `${m}:${s}`;
+  }
+
+  const pauseIconPath = 'M6 5h4v14H6zM14 5h4v14h-4z';
+  const playIconPath = 'M8 5v14l11-7z';
+
+  playBtn.addEventListener('click', () => {
+    if(songAudio.paused){
+      songAudio.play().catch(()=>{
+        // file not provided yet — still animate the player so the
+        // experience feels complete; swap in a real song.mp3 later.
+      });
+      vinyl.classList.add('playing');
+      waveform.classList.add('playing');
+      playIcon.querySelector('path').setAttribute('d', pauseIconPath);
+    } else {
+      songAudio.pause();
+      vinyl.classList.remove('playing');
+      waveform.classList.remove('playing');
+      playIcon.querySelector('path').setAttribute('d', playIconPath);
+    }
+  });
+
+  songAudio.addEventListener('loadedmetadata', () => {
+    timeTotal.textContent = formatTime(songAudio.duration);
+  });
+  songAudio.addEventListener('timeupdate', () => {
+    const pct = (songAudio.currentTime / (songAudio.duration || 1)) * 100;
+    progressFill.style.width = pct + '%';
+    timeCurrent.textContent = formatTime(songAudio.currentTime);
+  });
+  songAudio.addEventListener('ended', () => {
+    vinyl.classList.remove('playing');
+    waveform.classList.remove('playing');
+    playIcon.querySelector('path').setAttribute('d', playIconPath);
+    revealFinalSection();
+  });
+  progressTrack.addEventListener('click', (e) => {
+    const rect = progressTrack.getBoundingClientRect();
+    const pct = (e.clientX - rect.left) / rect.width;
+    if(isFinite(songAudio.duration)) songAudio.currentTime = pct * songAudio.duration;
+  });
+
+  /* ---------------------------------------------------------
+     8. PART 5 — Final section: reveal on scroll, twinkling stars
+     --------------------------------------------------------- */
+  const finalSection = document.getElementById('final-section');
+  const finalStarsWrap = document.getElementById('final-stars');
+  const finalLine = document.getElementById('final-line');
+  const finalHeadline = document.getElementById('final-headline');
+  const finalSurpriseBtn = document.getElementById('final-surprise-btn');
+  let finalRevealed = false;
+
+  function buildFinalStars(){
+    const count = 46;
+    for(let i=0;i<count;i++){
+      const dot = document.createElement('div');
+      dot.className = 'dot';
+      dot.style.left = Math.random()*100 + '%';
+      dot.style.top = Math.random()*100 + '%';
+      dot.style.animationDelay = (Math.random()*2.5) + 's';
+      finalStarsWrap.appendChild(dot);
+    }
+  }
+
+  function revealFinalSection(){
+    if(finalRevealed) return;
+    finalRevealed = true;
+    buildFinalStars();
+
+    const lines = [
+      "Thank you...",
+      "For taking this little journey.",
+      "And for unknowingly changing a first impression into genuine admiration."
+    ];
+    let t = 300;
+    lines.forEach((text, i) => {
+      setTimeout(() => {
+        finalLine.textContent = text;
+        finalLine.classList.add('show');
+      }, t);
+      t += 3000;
+      if(i < lines.length - 1){
+        setTimeout(() => finalLine.classList.remove('show'), t);
+        t += 500;
+      }
+    });
+    setTimeout(() => finalLine.classList.remove('show'), t);
+    t += 500;
+    setTimeout(() => finalHeadline.classList.add('show'), t);
+    t += 1200;
+    setTimeout(() => finalSurpriseBtn.classList.add('show'), t);
+
+    setTimeout(startShootingStars, 2600);
+  }
+
+  const finalObserver = new IntersectionObserver((entries) => {
+    entries.forEach(entry => {
+      if(entry.isIntersecting) revealFinalSection();
+    });
+  }, {threshold:0.4});
+  finalObserver.observe(finalSection);
+
+  /* ---------------------------------------------------------
+     8b. FINAL SURPRISE — one last click, then silence
+     --------------------------------------------------------- */
+  const finalVeil = document.getElementById('final-veil');
+  const finalVeilLine1 = document.getElementById('final-veil-line1');
+  const finalVeilLine2 = document.getElementById('final-veil-line2');
+
+  finalSurpriseBtn.addEventListener('click', () => {
+    finalSurpriseBtn.classList.remove('show');
+    finalVeil.classList.add('show');
+    setTimeout(() => finalVeilLine1.classList.add('show'), 1000);
+    setTimeout(() => finalVeilLine1.classList.remove('show'), 7100);
+    setTimeout(() => finalVeilLine2.classList.add('show'), 8200);
+  });
+
+  /* ---------------------------------------------------------
+     9. EXTRA SURPRISE — an occasional catchable shooting star
+     --------------------------------------------------------- */
+  const easterNote = document.getElementById('easter-note');
+  let shootingIntervalStarted = false;
+
+  function spawnShootingStar(){
+    const star = document.createElement('div');
+    star.className = 'shooting-star';
+    const startX = Math.random()*60 + 20; // vw
+    const startY = Math.random()*30 + 10; // vh within final section area
+    star.style.left = startX + 'vw';
+    star.style.top = startY + 'vh';
+    finalSection.appendChild(star);
+    requestAnimationFrame(()=> star.classList.add('fly'));
+
+    let caught = false;
+    function tryCatch(){
+      if(caught) return;
+      caught = true;
+      easterNote.classList.add('show');
+      setTimeout(()=> easterNote.classList.remove('show'), 3200);
+    }
+    star.addEventListener('click', tryCatch);
+    star.addEventListener('touchstart', tryCatch, {passive:true});
+
+    setTimeout(()=> star.remove(), 1700);
+  }
+
+  function startShootingStars(){
+    if(shootingIntervalStarted) return;
+    shootingIntervalStarted = true;
+    setInterval(()=>{
+      if(finalRevealed) spawnShootingStar();
+    }, 5200);
+  }
+
+  /* ---------------------------------------------------------
+     10. Manual scroll cues advance the eye down the page
+     --------------------------------------------------------- */
+  document.getElementById('scroll-cue-1').addEventListener('click', () => {
+    document.getElementById('song-section').scrollIntoView({behavior:'smooth'});
+  });
+  document.getElementById('scroll-cue-2').addEventListener('click', () => {
+    document.getElementById('final-section').scrollIntoView({behavior:'smooth'});
+  });
+
+})();
+</script>
+</body>
+</html>
